@@ -50,7 +50,7 @@ barrel_wall = 1.2; // 0.1
 barrel_wall_split_percent = 20;
 // Notch for BambuLab filament, only on the top part of the spool (position; 0: disable)
 barrel_notch_bambulab = 0; // [0:1:12]
-// Hole to fix end of filament, only on the top part of the spool (position; 0: disable)
+// Hole to hold end of filament, only on the top part of the spool (position; 0: disable)
 barrel_fixing_hole = 0; // [0:1:12]
 
 /* [Label] */
@@ -199,11 +199,15 @@ module flange_cutout() {
 module flange_cutout_window() {
     offset(r = flange_cutout_fillet) offset(r = -flange_cutout_fillet) difference() {
         flange_cutout_crossings(flange_cutout_crossing_window);
-        circle(flange_cutout_crossing_window_bore ?
-            (barrel_type == "solid" ?
-                    (bore_radius + barrel_wall) : (connector_radius + ((barrel_wall > bore_wall) ? barrel_wall : bore_wall))
-            ) : barrel_radius
-        );
+        if (flange_cutout_crossing_window_bore) {
+            if (barrel_type == "quick") {
+                circle(connector_radius + ((barrel_wall > bore_wall) ? barrel_wall : bore_wall));
+            } else {
+                circle(bore_radius + bore_wall);
+            }
+        } else {
+            circle(barrel_radius);
+        }
         ring(flange_radius - flange_wall, flange_radius);
     }
 }
@@ -242,22 +246,14 @@ module flange_filament_hole(angle = 0) {
 /*********
 * Barrel *
 **********/
-module barrel(top) {
+module barrel(top = false) {
     translate([0, 0, flange_width]) difference() {
         union() {
-            if (barrel_type == "solid") barrel_solid();
-            else if (barrel_type == "quick") barrel_quick(top);
+            if (barrel_type == "quick") barrel_quick(top);
+            else if (barrel_type == "solid") barrel_solid();
             if(top && barrel_notch_bambulab) barrel_notch_bambulab();
         }
         if(top && barrel_fixing_hole) barrel_fixing_hole();
-    }
-}
-
-/* Solid barrel */
-module barrel_solid() {
-    difference() {
-        tube(bore_radius, barrel_radius, width / 2);
-        if(flange_cutout_crossing_window_bore) linear_extrude(width / 2) flange_cutout_window();
     }
 }
 
@@ -310,6 +306,32 @@ module bore_chamfer(a) {
     polygon(points = p, paths= [[0, 1, 2]]);
 }
 
+/* Solid barrel */
+module barrel_solid() {
+    difference() {
+        tube(bore_radius, barrel_radius, width / 2);
+        if(flange_cutout_crossing_window_bore) linear_extrude(width) flange_cutout_window();
+    }
+}
+
+/* Barrel notch for BambuLab filament */
+module barrel_notch_bambulab() {
+    cutout_rotate(barrel_notch_bambulab) translate([barrel_radius - barrel_wall, 0, 0]) rotate([90, 0, 90]) linear_extrude(3 + barrel_wall) hull() {
+        translate([0, 3]) circle(1.5);
+        square([4, 0.0001], center = true);
+    }
+}
+
+/* Barrel hole to hold end of filament */
+module barrel_fixing_hole() {
+    cutout_rotate(barrel_fixing_hole) translate([barrel_radius - barrel_wall - 0.5, 0, barrel_height_top - 1.5]) rotate([0, 90, 0]) cylinder(barrel_wall + 1, 1, 1);
+}
+
+/************
+* Connector *
+*************/
+
+/* Quick connector */
 module quick_hold_bottom(inner_radius) {
     a = (3.3 * 180) / (PI * inner_radius);
     rotate_extrude(angle = 25) translate([inner_radius - rounding_mesh_error, 0]) quick_lug();
@@ -335,18 +357,6 @@ module quick_hold_top(inner_radius) {
 module quick_lug(height = 0) {
     p = [[0, -2.932], [3, -1.2], [3, height], [0, height]];
     polygon(points = p, paths= [[0, 1, 2, 3]]);
-}
-
-/* Barrel notch for BambuLab filament */
-module barrel_notch_bambulab() {
-    cutout_rotate(barrel_notch_bambulab) translate([barrel_radius - barrel_wall, 0, 0]) rotate([90, 0, 90]) linear_extrude(3 + barrel_wall) hull() {
-        translate([0, 3]) circle(1.5);
-        square([4, 0.0001], center = true);
-    }
-}
-
-module barrel_fixing_hole() {
-    cutout_rotate(barrel_fixing_hole) translate([barrel_radius - barrel_wall - 0.5, 0, barrel_height_top - 1.5]) rotate([0, 90, 0]) cylinder(barrel_wall + 1, 1, 1);
 }
 
 /********
