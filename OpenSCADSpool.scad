@@ -1,5 +1,5 @@
 // Render part of spool
-show = "bottom"; // [all, bottom, top, cutout, label]
+show = "bottom"; // [all, bottom, top, barrel, cutout, label]
 
 /* [Size] */
 // Spool outer diameter
@@ -41,7 +41,7 @@ flange_chamfer_size = 1.0; // 0.1
 
 /* [Barrel] */
 // Type of the barrel
-barrel_type = "quick"; // [solid, quick]
+barrel_type = "quick"; // [modular, quick, solid]
 // Bore wall thickness (when barrel not solid)
 bore_wall = 1.8; // 0.1
 // Barrel wall thickness (when barrel not solid)
@@ -94,14 +94,20 @@ $fn = 200;
 if (show == "all" || show == "bottom") {
     color([0.5, 0.5, 0.5]) union() {
         flange();
-        barrel(false);
+        if (barrel_type == "quick") barrel();
+    }
+}
+
+if (show == "all" || show =="barrel") {
+    color([0.5, 0.5, 0.5]) {
+        if (barrel_type != "quick") barrel();
     }
 }
 
 if (show == "all" || show == "top") {
     spool_show() color([0.5, 0.5, 0.5]) union() {
         flange();
-        barrel(true);
+        if (barrel_type == "quick") barrel(true);
     }
 }
 
@@ -174,6 +180,7 @@ module flange() {
         if (label_level_meter) linear_extrude(label_depth) flange_level();
         if (bambulab_rfid_pocket) bambulab_rfid_pocket_hole();
         if (label_area_bambulab_color) linear_extrude(0.2) label_area_bambulab();
+        if (barrel_type == "modular") modular_connector(true);
     }
 
     if (bambulab_rfid_pocket) linear_extrude(1) bambulab_rfid_shape();
@@ -187,7 +194,11 @@ module flange_chamfer() {
 /* Flange cutout */
 module flange_cutout() {
     offset(r = flange_cutout_fillet) offset(r = -flange_cutout_fillet) difference() {
-        ring(barrel_radius, flange_radius - flange_wall);
+        if (barrel_type == "modular") {
+            ring(barrel_radius + flange_wall, flange_radius - flange_wall);
+        } else {
+            ring(barrel_radius, flange_radius - flange_wall);
+        }
         flange_cutout_crossings(flange_cutout_crossing_width);
         if (label_level_meter && flange_cutout_crossing_window) offset(r = 2) hull() flange_level(false);
         if (label_area_bambulab) label_area_bambulab();
@@ -206,7 +217,11 @@ module flange_cutout_window() {
                 circle(bore_radius + bore_wall);
             }
         } else {
-            circle(barrel_radius);
+            if (barrel_type == "modular") {
+                circle(barrel_radius + flange_wall);
+            } else {
+                circle(barrel_radius);
+            }
         }
         ring(flange_radius - flange_wall, flange_radius);
     }
@@ -249,11 +264,27 @@ module flange_filament_hole(angle = 0) {
 module barrel(top = false) {
     translate([0, 0, flange_width]) difference() {
         union() {
-            if (barrel_type == "quick") barrel_quick(top);
-            else if (barrel_type == "solid") barrel_solid();
+            if (barrel_type == "modular") barrel_modular();
+            else if (barrel_type == "quick") barrel_quick(top);
+            else if (barrel_type == "solid") barrel_solid(width);
             if(top && barrel_notch_bambulab) barrel_notch_bambulab();
         }
         if(top && barrel_fixing_hole) barrel_fixing_hole();
+    }
+}
+
+/* Modular barrel */
+module barrel_modular() {
+    translate([0, 0, width + flange_width]) rotate([180, 0, 0]) barrel_modular_connector();
+    barrel_solid(width);
+    translate([0, 0, -flange_width]) barrel_modular_connector();
+}
+
+module barrel_modular_connector() {
+    intersection() {
+        barrel_solid(flange_width);
+        flange_chamfer();
+        modular_connector(false);
     }
 }
 
@@ -307,9 +338,9 @@ module bore_chamfer(a) {
 }
 
 /* Solid barrel */
-module barrel_solid() {
+module barrel_solid(width) {
     difference() {
-        tube(bore_radius, barrel_radius, width / 2);
+        tube(bore_radius, barrel_radius, width);
         if(flange_cutout_crossing_window_bore) linear_extrude(width) flange_cutout_window();
     }
 }
@@ -330,6 +361,43 @@ module barrel_fixing_hole() {
 /************
 * Connector *
 *************/
+
+/* Modular connector */
+module modular_connector(flange = false) {
+    connector_inner_radius = barrel_radius - flange_width / 2;
+    parts = flange_cutout_segments < 2 ? 2 : flange_cutout_segments;
+
+    rotate([0, 0, -90/parts]) {
+        if(flange) {
+            modular_connector_notch(connector_inner_radius, parts);
+            crossings_rotate(parts) rotate_extrude(angle = 180 / parts) square([barrel_radius, flange_width]);
+            // Remove edge of the notch
+            cylinder(flange_width, barrel_radius - flange_width / 2.2, barrel_radius - flange_width / 2.2);
+        } else {
+            difference() {
+                modular_connector_notch(connector_inner_radius, parts);
+                crossings_rotate(parts) rotate_extrude(angle = 180 / parts) translate([connector_inner_radius, 0, 0]) square([flange_width, flange_width * 2 / 3]);
+            }
+        }
+    }
+}
+
+module modular_connector_notch(connector_inner_radius, parts) {
+    translate([0, 0, flange_width * 2 / 3]) cylinder(flange_width / 3, connector_inner_radius, barrel_radius);
+    translate([0, 0, flange_width * 1 / 3]) cylinder(flange_width / 3, barrel_radius, connector_inner_radius);
+    cylinder(flange_width / 3, barrel_radius, barrel_radius);
+
+    crossings_rotate(parts) {
+        // Lug
+        lug_size = flange_width / sqrt(2) * 0.5;
+        rotate([0, 0, -15]) translate([connector_inner_radius, 0, flange_width/2]) rotate([0, 0, 45]) cube([lug_size, lug_size, flange_width], center = true);
+        // Stop
+        translate([connector_inner_radius, 0, flange_width/2]) difference() {
+            rotate([0, 0, 45]) cube([flange_width / sqrt(2), flange_width / sqrt(2), flange_width], center = true);
+            translate([0, flange_width/2, 0]) cube(flange_width, center = true);
+        }
+    }
+}
 
 /* Quick connector */
 module quick_hold_bottom(inner_radius) {
