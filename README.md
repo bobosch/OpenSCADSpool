@@ -1,11 +1,13 @@
 # OpenSCADSpool
-Parametrizable spool primary for 3d filament
+Parametrizable spool primary for 3D filament
 
-## Parameters
+# Parameters
 
-### Size
+## Size
 All sizes in mm
 ![size](Documentation/Images/size.png)
+
+## Flange
 
 ### flange_cutout_keep
 This option keeps the cutout segment in the 3d model. You can use the slicer to make a nice wall:
@@ -46,6 +48,19 @@ Extend crossing window to the bore and create a gap (for cable tie)
 Chamfer of flange
 ![flange_chamfer_size](Documentation/Images/flange_chamfer_size.png)
 
+## Barrel
+
+### barrel_type
+Type of barrel connection.
+
+"modular": Two flanges and barrel are separate pieces with connector in the flange
+![flange_chamfer_size](Documentation/Images/barrel_type_modular.jpg)
+
+"quick": Connector in the barrel
+![flange_chamfer_size](Documentation/Images/barrel_type_quick.jpg)
+
+"solid": No connector, one solid spool
+
 ### barrel_notch_bambulab
 A small notch to hold BambuLab filament
 ![barrel_notch_bambulab](Documentation/Images/barrel_notch_bambulab.png)
@@ -54,9 +69,13 @@ A small notch to hold BambuLab filament
 A hole to fix the end of filament
 ![barrel_fixing_hole](Documentation/Images/barrel_fixing_hole.png)
 
+## Label
+
 ### label_level_meter
 Add a level meter label to one segment crossing
 ![label_level](Documentation/Images/label_level.png)
+
+## Other
 
 ### bambulab_rfid_pocket
 Small pocket (include lid) to reuse BambuLab RFID tags

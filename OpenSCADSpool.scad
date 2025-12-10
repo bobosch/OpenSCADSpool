@@ -98,9 +98,9 @@ if (show == "all" || show == "bottom") {
     }
 }
 
-if (show == "all" || show =="barrel") {
+if (show == "all" || show == "barrel") {
     color([0.5, 0.5, 0.5]) {
-        if (barrel_type != "quick") barrel();
+        if (barrel_type != "quick") barrel(true);
     }
 }
 
@@ -355,7 +355,7 @@ module barrel_notch_bambulab() {
 
 /* Barrel hole to hold end of filament */
 module barrel_fixing_hole() {
-    cutout_rotate(barrel_fixing_hole) translate([barrel_radius - barrel_wall - 0.5, 0, barrel_height_top - 1.5]) rotate([0, 90, 0]) cylinder(barrel_wall + 1, 1, 1);
+    cutout_rotate(barrel_fixing_hole) translate([bore_radius - 0.5, 0, (barrel_type == "quick" ? barrel_height_top : width) - 1.5]) rotate([0, 90, 0]) cylinder(barrel_radius - bore_radius + 1, 1, 1);
 }
 
 /************
@@ -364,37 +364,43 @@ module barrel_fixing_hole() {
 
 /* Modular connector */
 module modular_connector(flange = false) {
-    connector_inner_radius = barrel_radius - flange_width / 2;
+    connector_height = flange_width * 2 / 3;
+    connector_depth = flange_width / 2;
+    connector_inner_radius = barrel_radius - connector_depth;
     parts = flange_cutout_segments < 2 ? 2 : flange_cutout_segments;
+    remove_edge = connector_depth * 0.2;
 
-    rotate([0, 0, -90/parts]) {
+    translate([0, 0, flange_width / 3]) rotate([0, 0, -90/parts]) {
         if(flange) {
-            modular_connector_notch(connector_inner_radius, parts);
-            crossings_rotate(parts) rotate_extrude(angle = 180 / parts) square([barrel_radius, flange_width]);
+            modular_connector_notch(connector_height, connector_depth, parts);
+            crossings_rotate(parts) rotate_extrude(angle = 180 / parts) square([barrel_radius, connector_height]);
             // Remove edge of the notch
-            cylinder(flange_width, barrel_radius - flange_width / 2.2, barrel_radius - flange_width / 2.2);
+            cylinder(connector_height, connector_inner_radius + remove_edge, connector_inner_radius + remove_edge);
         } else {
             difference() {
-                modular_connector_notch(connector_inner_radius, parts);
-                crossings_rotate(parts) rotate_extrude(angle = 180 / parts) translate([connector_inner_radius, 0, 0]) square([flange_width, flange_width * 2 / 3]);
+                modular_connector_notch(connector_height, connector_depth, parts);
+                crossings_rotate(parts) rotate_extrude(angle = 180 / parts) translate([connector_inner_radius, 0, 0]) square([connector_depth, connector_height / 2]);
+                // Remove edge of the notch
+                tube(barrel_radius - remove_edge, barrel_radius, remove_edge);
             }
         }
     }
 }
 
-module modular_connector_notch(connector_inner_radius, parts) {
-    translate([0, 0, flange_width * 2 / 3]) cylinder(flange_width / 3, connector_inner_radius, barrel_radius);
-    translate([0, 0, flange_width * 1 / 3]) cylinder(flange_width / 3, barrel_radius, connector_inner_radius);
-    cylinder(flange_width / 3, barrel_radius, barrel_radius);
+module modular_connector_notch(connector_height, connector_depth, parts) {
+    connector_inner_radius = barrel_radius - connector_depth;
+
+    translate([0, 0, connector_height / 2]) cylinder(connector_height / 2, connector_inner_radius, barrel_radius);
+    cylinder(connector_height / 2, barrel_radius, connector_inner_radius);
 
     crossings_rotate(parts) {
         // Lug
-        lug_size = flange_width / sqrt(2) * 0.5;
-        rotate([0, 0, -15]) translate([connector_inner_radius, 0, flange_width/2]) rotate([0, 0, 45]) cube([lug_size, lug_size, flange_width], center = true);
+        lug_size = connector_depth / sqrt(2);
+        rotate([0, 0, -15]) translate([connector_inner_radius, 0, connector_height / 2]) rotate([0, 0, 45]) cube([lug_size, lug_size, connector_height], center = true);
         // Stop
-        translate([connector_inner_radius, 0, flange_width/2]) difference() {
-            rotate([0, 0, 45]) cube([flange_width / sqrt(2), flange_width / sqrt(2), flange_width], center = true);
-            translate([0, flange_width/2, 0]) cube(flange_width, center = true);
+        translate([connector_inner_radius, 0, connector_height / 2]) difference() {
+            rotate([0, 0, 45]) cube([connector_depth * 2 / sqrt(2), connector_depth * 2 / sqrt(2), connector_height], center = true);
+            translate([connector_depth / 2, connector_depth / 2, 0]) cube([connector_depth, connector_depth, connector_height], center = true);
         }
     }
 }
