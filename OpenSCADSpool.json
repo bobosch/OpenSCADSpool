@@ -102,6 +102,7 @@
             "label_level_full_factor": "1000",
             "label_level_meter": "true",
             "show": "bottom",
+            "snap_ratio": "1.05",
             "width": "60.2"
         },
         "Filament spool adapter 72 mm to 57 mm": {

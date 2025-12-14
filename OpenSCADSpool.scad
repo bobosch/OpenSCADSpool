@@ -42,6 +42,8 @@ flange_chamfer_size = 1.0; // 0.1
 /* [Barrel] */
 // Type of the barrel
 barrel_type = "quick"; // [modular, quick, solid]
+// Connector snap strength (0: No snap / 1: standard / 2: full
+snap_ratio = 1; // [0:0.05:2]
 // Bore wall thickness (when barrel not solid)
 bore_wall = 1.8; // 0.1
 // Barrel wall thickness (when barrel not solid)
@@ -395,7 +397,7 @@ module modular_connector_notch(connector_height, connector_depth, parts) {
 
     crossings_rotate(parts) {
         // Lug
-        lug_size = connector_depth / sqrt(2);
+        lug_size = connector_depth / sqrt(2) * snap_ratio;
         rotate([0, 0, -15]) translate([connector_inner_radius, 0, connector_height / 2]) rotate([0, 0, 45]) cube([lug_size, lug_size, connector_height], center = true);
         // Stop
         translate([connector_inner_radius, 0, connector_height / 2]) difference() {
@@ -407,23 +409,25 @@ module modular_connector_notch(connector_height, connector_depth, parts) {
 
 /* Quick connector */
 module quick_hold_bottom(inner_radius) {
-    a = (3.3 * 180) / (PI * inner_radius);
+    size = 2 + 1 * snap_ratio;
+    a = ((size - 0.7) * sqrt(2) * 180) / (PI * inner_radius);
     rotate_extrude(angle = 25) translate([inner_radius - rounding_mesh_error, 0]) quick_lug();
     rotate([0, 0, 25 + a]) {
         intersection() {
             rotate_extrude() translate([inner_radius, 0]) quick_lug();
-            translate([inner_radius - 0.1, 0, -1.5]) rotate([0, 0, 45]) cube(3, center = true);
+            translate([inner_radius - 0.1, 0, -1.5]) rotate([0, 0, 45]) cube([size, size, 3], center = true);
         }
     }
 }
 
 module quick_hold_top(inner_radius) {
-    a = (3.3 * 180) / (PI * inner_radius);
+    size = 2 + 1 * snap_ratio;
+    a = ((size - 0.7) * sqrt(2) * 180) / (PI * inner_radius);
     rotate_extrude(angle = 25) translate([inner_radius + rounding_mesh_error, 0]) mirror([1, 0]) quick_lug();
     rotate([0, 0, a / -2]) {
         translate([0, 0, -3]) intersection() {
             rotate_extrude() translate([inner_radius, 0]) mirror([1, 0]) quick_lug(3);
-            translate([inner_radius - 0.1, 0, 0]) rotate([0, 0, 45]) cube([3, 3, 6], center = true);
+            translate([inner_radius - 0.1, 0, 0]) rotate([0, 0, 45]) cube([size, size, 6], center = true);
         }
     }
 }
